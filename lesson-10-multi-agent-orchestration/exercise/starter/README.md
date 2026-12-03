@@ -90,7 +90,7 @@ npm start
 
 ## Success Criteria
 
-- [ ] All 3 sample prospects are qualified (TechCorp, GrowthStartup, LocalBiz)
-- [ ] Each briefing includes `companyProfile`, `competitiveAnalysis`, `qualification`, `recommendation`, `talkingPoints`
-- [ ] Task tool invocations are logged showing subagent calls
-- [ ] TechCorp -> "Pursue", GrowthStartup -> "Nurture" or "Pursue", LocalBiz -> "Pursue"
+- [x] All 3 sample prospects are qualified (TechCorp, GrowthStartup, LocalBiz)
+- [x] Each briefing includes `companyProfile`, `competitiveAnalysis`, `qualification`, `recommendation`, `talkingPoints`
+- [x] Task tool invocations are logged showing subagent calls
+- [x] TechCorp -> "Pursue", GrowthStartup -> "Nurture" or "Pursue", LocalBiz -> "Pursue"
