@@ -1,4 +1,16 @@
-import { ReviewReport } from '../types/report-types';
+import { ReviewReport } from '../types/report-types.js';
+
+/**
+ * Escape text for safe insertion into HTML (descriptions often contain code)
+ */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 /**
  * Report Generator
@@ -90,8 +102,8 @@ ${formattedFiles}
     const recList = recommendations.slice(0, 5).map(r => `
       <li class="rec-${r.priority}">
         <span class="priority">[${r.priority.toUpperCase()}]</span>
-        <strong>${r.category}</strong>: ${r.description}
-        <br><small>Files: ${r.files.join(', ')}</small>
+        <strong>${escapeHtml(r.category)}</strong>: ${escapeHtml(r.description)}
+        <br><small>Files: ${escapeHtml(r.files.join(', '))}</small>
       </li>
     `).join('');
 

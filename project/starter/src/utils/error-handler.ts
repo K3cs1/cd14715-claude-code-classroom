@@ -5,7 +5,7 @@ export class ReviewError extends Error {
   constructor(
     message: string,
     public code: string,
-    public metadata?: Record<string, unknown>
+    public metadata?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'ReviewError';
@@ -36,10 +36,10 @@ export const ErrorCodes = {
   // General errors
   RETRY_EXHAUSTED: 'RETRY_EXHAUSTED',
   VALIDATION_FAILED: 'VALIDATION_FAILED',
-  UNKNOWN_ERROR: 'UNKNOWN_ERROR'
+  UNKNOWN_ERROR: 'UNKNOWN_ERROR',
 } as const;
 
-export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes];
+export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
 /**
  * Retry utility with exponential backoff
@@ -65,18 +65,31 @@ export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes];
 export async function withRetry<T>(
   fn: () => Promise<T>,
   maxRetries: number = 3,
-  delayMs: number = 1000
+  delayMs: number = 1000,
 ): Promise<T> {
-  // TODO: Implement retry logic with exponential backoff
-  // Hints:
-  // - Use a for loop from 1 to maxRetries
-  // - Use try/catch to catch errors
-  // - Calculate backoff: delayMs * Math.pow(2, attempt - 1)
-  // - Add jitter: Math.random() * 100
-  // - Use setTimeout wrapped in Promise for delay
-  // - Throw ReviewError with ErrorCodes.RETRY_EXHAUSTED if all retries fail
+  let lastError: unknown;
 
-  throw new Error('Not implemented');
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+
+      if (attempt < maxRetries) {
+        const backoff = delayMs * Math.pow(2, attempt - 1);
+        const jitter = Math.random() * 100;
+        const waitTime = backoff + jitter;
+
+        await new Promise<void>((resolve) => setTimeout(resolve, waitTime));
+      }
+    }
+  }
+
+  throw new ReviewError(
+    `Operation failed after ${maxRetries} retries: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    ErrorCodes.RETRY_EXHAUSTED,
+    { attempts: maxRetries, lastError },
+  );
 }
 
 /**
@@ -94,16 +107,23 @@ export async function withRetry<T>(
 export async function withTimeout<T>(
   fn: () => Promise<T>,
   timeoutMs: number,
-  errorMessage: string = 'Operation timed out'
+  errorMessage: string = 'Operation timed out',
 ): Promise<T> {
-  // TODO: Implement timeout wrapper using Promise.race
-  // Hints:
-  // - Use Promise.race to race fn() against a timeout promise
-  // - The timeout promise should reject after timeoutMs milliseconds
-  // - Throw ReviewError with ErrorCodes.AGENT_TIMEOUT on timeout
-  // - Include timeoutMs in metadata
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new ReviewError(errorMessage, ErrorCodes.AGENT_TIMEOUT, { timeoutMs }),
+      );
+    }, timeoutMs);
+  });
 
-  throw new Error('Not implemented');
+  try {
+    return await Promise.race([fn(), timeoutPromise]);
+  } finally {
+    // Clear the timer so a pending timeout does not keep the process alive
+    clearTimeout(timer);
+  }
 }
 
 /**

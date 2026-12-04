@@ -9,41 +9,50 @@ export const logger = winston.createLogger({
   format: winston.format.combine(
     winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
     winston.format.errors({ stack: true }),
-    winston.format.json()
+    winston.format.json(),
   ),
   defaultMeta: { service: 'code-review-system' },
   transports: [
     // Error logs
     new winston.transports.File({
       filename: 'logs/error.log',
-      level: 'error'
+      level: 'error',
     }),
     // Combined logs
     new winston.transports.File({
-      filename: 'logs/combined.log'
-    })
-  ]
+      filename: 'logs/combined.log',
+    }),
+  ],
 });
 
 // Console output for non-production
 if (process.env.NODE_ENV !== 'production') {
-  logger.add(new winston.transports.Console({
-    format: winston.format.combine(
-      winston.format.colorize(),
-      winston.format.printf(({ level, message, timestamp, ...meta }) => {
-        const metaStr = Object.keys(meta).length > 1
-          ? `\n${JSON.stringify(meta, null, 2)}`
-          : '';
-        return `${timestamp} [${level}]: ${message}${metaStr}`;
-      })
-    )
-  }));
+  logger.add(
+    new winston.transports.Console({
+      format: winston.format.combine(
+        winston.format.colorize(),
+        winston.format.printf(
+          ({ level, message, timestamp, ...meta }) => {
+            const metaStr =
+              Object.keys(meta).length > 1
+                ? `\n${JSON.stringify(meta, null, 2)}`
+                : '';
+            return `${timestamp} [${level}]: ${message}${metaStr}`;
+          },
+        ),
+      ),
+    }),
+  );
 }
 
 /**
  * Log helper functions for common operations
  */
-export const logReviewStart = (owner: string, repo: string, prNumber: number) => {
+export const logReviewStart = (
+  owner: string,
+  repo: string,
+  prNumber: number,
+) => {
   logger.info('Starting code review', { owner, repo, prNumber });
 };
 
@@ -52,7 +61,7 @@ export const logReviewComplete = (
   repo: string,
   prNumber: number,
   score: number,
-  duration: number
+  duration: number,
 ) => {
   logger.info('Code review completed', {
     owner,
@@ -60,7 +69,7 @@ export const logReviewComplete = (
     prNumber,
     score,
     duration,
-    status: 'success'
+    status: 'success',
   });
 };
 
@@ -68,7 +77,7 @@ export const logReviewError = (
   owner: string,
   repo: string,
   prNumber: number,
-  error: Error
+  error: Error,
 ) => {
   logger.error('Code review failed', {
     owner,
@@ -76,7 +85,7 @@ export const logReviewError = (
     prNumber,
     error: error.message,
     stack: error.stack,
-    status: 'failed'
+    status: 'failed',
   });
 };
 
@@ -84,7 +93,10 @@ export const logAgentStart = (agentName: string, file: string) => {
   logger.debug('Subagent starting', { agent: agentName, file });
 };
 
-export const logAgentComplete = (agentName: string, file: string, duration: number) => {
+export const logAgentComplete = (
+  agentName: string,
+  file: string,
+  duration: number,
+) => {
   logger.debug('Subagent completed', { agent: agentName, file, duration });
 };
-

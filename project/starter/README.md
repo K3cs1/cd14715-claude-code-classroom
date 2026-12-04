@@ -11,52 +11,39 @@ This system uses multiple specialized AI agents working together to provide comp
 - **Test Coverage Analyzer** - Evaluates test completeness and suggests missing test cases
 - **Refactoring Suggester** - Recommends architectural improvements and refactoring opportunities
 
-## What's Provided
+## Architecture
 
-This starter includes the infrastructure you need:
+```text
+main.ts (CLI: argument + environment validation, report files)
+  └── CodeReviewOrchestrator (src/orchestrator.ts)
+        rate limiter → retry with exponential backoff → timeout
+        └── query() from the Claude Agent SDK
+              ├── MCP servers: github (PR data), eslint        (src/config/mcp.config.ts)
+              ├── allowedTools: Task, Skill, Read, Grep, Glob, read-only GitHub tools
+              ├── outputFormat: JSON schema generated from ReviewReportSchema (Zod)
+              └── agents (run in parallel through the Task tool):
+                    ├── code-quality-analyzer   (Skill: javascript-best-practices)
+                    ├── test-coverage-analyzer
+                    └── refactoring-suggester
+        → structured_output → ReviewReportSchema.safeParse → summary counts recomputed
+```
 
-- **Type Definitions** (`src/types/`) - Zod schemas for validation
-- **Logger** (`src/utils/logger.ts`) - Winston structured logging
-- **Report Generator** (`src/utils/report-generator.ts`) - Markdown/HTML/JSON report generation
-- **Project Config** - `package.json`, `tsconfig.json`, `.env.example`
-- **Test Skeletons** (`tests/`) - Test file structure
-- **Example Skill** (`.claude/skills/`) - Sample Claude skill
+1. The orchestrator agent fetches the PR with `mcp__github__get_pull_request` and `mcp__github__get_pull_request_files`.
+2. It invokes the three subagents in parallel, one Task call each. Each subagent fetches file contents itself with `mcp__github__get_file_contents` and returns one JSON object per file.
+3. The orchestrator aggregates the results into the `ReviewReport` structured output. The application checks it with Zod, then recomputes the counts and timing deterministically.
 
-## What You Need to Implement
+Key files:
 
-Your tasks:
-
-1. **Agent Definitions** (`src/agents/`)
-   - Code Quality Analyzer
-   - Test Coverage Analyzer
-   - Refactoring Suggester
-
-2. **Prompts** (`src/prompts/`)
-   - Orchestrator prompt
-   - Agent-specific prompts
-
-3. **MCP Configuration** (`src/config/mcp.config.ts`)
-   - GitHub MCP server
-   - ESLint MCP server
-
-4. **Orchestrator** (`src/orchestrator.ts`)
-   - Main coordination logic
-   - Agent spawning and result aggregation
-
-5. **Main Entry Point** (`src/main.ts`)
-   - CLI argument parsing
-   - Environment validation
-   - Report generation
-
-6. **Error Handler** (Recommended) (`src/utils/error-handler.ts`)
-   - Custom `ReviewError` class
-   - Retry logic with exponential backoff
-   - Timeout wrapper
-
-7. **Rate Limiter** (Optional) (`src/utils/rate-limiter.ts`)
-   - Token bucket algorithm with sliding window
-   - Request and token tracking
-   - Concurrent request management
+| Path | Purpose |
+|------|---------|
+| `src/config/mcp.config.ts` | GitHub (`@modelcontextprotocol/server-github`) and ESLint (`@eslint/mcp`) MCP servers, launched with `npx` over stdio |
+| `src/agents/` | The three `AgentDefinition`s, with least-privilege tool lists |
+| `src/prompts/` | Orchestrator and subagent prompts |
+| `src/orchestrator.ts` | SDK `query()` configuration, progress logging, validation |
+| `src/utils/error-handler.ts` | `withRetry` (exponential backoff and jitter), `withTimeout` (`Promise.race`) |
+| `src/utils/rate-limiter.ts` | Sliding-window limiter for requests, tokens and concurrency |
+| `tests/` | Schema, utility and orchestrator unit tests (the SDK is mocked) |
+| `reports/` | Generated reports (`<owner>_<repo>_<pr>.{md,html,json}`) |
 
 ## Getting Started
 
@@ -105,7 +92,7 @@ Edit `.env` with your settings:
 # API credentials are already in your environment - don't add them here
 
 # Model Configuration (REQUIRED)
-ANTHROPIC_MODEL=claude-sonnet-4-5-20250929
+ANTHROPIC_MODEL=claude-sonnet-5-5
 
 # Project root (REQUIRED)
 PROJECT_ROOT=/voc/work/cd14715-claude-code-classroom/project/starter
@@ -123,7 +110,7 @@ LOG_LEVEL=info
 ANTHROPIC_API_KEY=sk-ant-your-key-here
 
 # Model Configuration (REQUIRED)
-ANTHROPIC_MODEL=claude-sonnet-4-5-20250929
+ANTHROPIC_MODEL=claude-sonnet-5-5
 
 # Project root (REQUIRED - update to your path)
 PROJECT_ROOT=/absolute/path/to/project/starter
@@ -143,11 +130,23 @@ npm run dev -- <owner> <repo> <pr-number>
 
 # Production build
 npm run build
-npm start <owner> <repo> <pr-number>
+npm start -- <owner> <repo> <pr-number>
 
-# Example
-npm run dev -- facebook react 12345
+# Example: the three submission PRs
+npm run dev -- udacity cd14715-simple-todo-app 1
+npm run dev -- udacity cd14715-simple-todo-app 2
+npm run dev -- udacity cd14715-simple-todo-app 3
 ```
+
+Each run writes `reports/<owner>_<repo>_<pr>.md`, `.html` and `.json`. Logs go to the console and to `logs/combined.log` / `logs/error.log`. Set `LOG_LEVEL=debug` to see every tool call.
+
+A review takes about 1-5 minutes. It is retried once (2 attempts in total) if it fails or its structured output does not pass Zod validation, and each attempt times out after 15 minutes.
+
+### Troubleshooting
+
+- **`PROJECT_ROOT ... does not exist`**: the path in `.env` is not valid on this machine (for example a WSL `/mnt/c/...` path used from Windows). The orchestrator falls back to the current directory, so run the command from `project/starter`.
+- **Running from inside a Claude Code session**: unset `CLAUDECODE` first (`env -u CLAUDECODE npm run dev -- ...`) so that the SDK starts a fresh Claude process.
+- **AWS Bedrock**: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, and use a Bedrock model ID in `ANTHROPIC_MODEL`. `CLAUDE_CODE_USE_BEDROCK=1` is set automatically.
 
 ### Testing
 
@@ -156,7 +155,7 @@ npm run dev -- facebook react 12345
 npm test
 
 # Run specific test
-npm test -- orchestrator.test.ts
+npm test -- schemas.test.ts
 
 # Watch mode
 npm test -- --watch
@@ -175,12 +174,12 @@ npm test -- --watch
 
 Your implementation is complete when:
 
-- [ ] TypeScript compiles without errors: `npm run build`
-- [ ] All tests pass: `npm test`
-- [ ] Can review a real PR: `npm start owner repo pr-number`
-- [ ] Generates reports in at least one format (MD, HTML, JSON)
-- [ ] Rate limiting prevents API throttling (Optional)
-- [ ] Errors are handled gracefully (Recommended)
+- [x] TypeScript compiles without errors: `npm run build`
+- [x] All tests pass: `npm test`
+- [x] Can review a real PR: `npm start owner repo pr-number`
+- [x] Generates reports in at least one format (MD, HTML, JSON)
+- [x] Rate limiting prevents API throttling (Optional)
+- [x] Errors are handled gracefully (Recommended)
 
 ## Resources
 
