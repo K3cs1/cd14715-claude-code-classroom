@@ -17,7 +17,15 @@ export const codeQualityAnalyzer: AgentDefinition = {
     'performance problems, bug risks, maintainability and best-practice violations. It returns per-file issues with line ' +
     'numbers, severities and a 0-100 quality score as JSON. It applies Claude Skills such as javascript-best-practices.',
   prompt: CODE_QUALITY_ANALYZER_PROMPT,
-  // Read-only access: fetch files from GitHub or disk, search, and apply Claude Skills.
-  tools: ['Skill', 'Read', 'Grep', 'Glob', 'mcp__github__get_file_contents'],
+  // Read-only access: fetch files from GitHub or disk, search, lint local files
+  // with the ESLint MCP server, and apply Claude Skills.
+  tools: [
+    'Skill',
+    'Read',
+    'Grep',
+    'Glob',
+    'mcp__github__get_file_contents',
+    'mcp__eslint__lint-files',
+  ],
   model: 'inherit',
 };

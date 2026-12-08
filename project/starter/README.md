@@ -19,10 +19,11 @@ main.ts (CLI: argument + environment validation, report files)
         rate limiter → retry with exponential backoff → timeout
         └── query() from the Claude Agent SDK
               ├── MCP servers: github (PR data), eslint        (src/config/mcp.config.ts)
-              ├── allowedTools: Task, Skill, Read, Grep, Glob, read-only GitHub tools
+              ├── allowedTools: Task, Skill, Read, Grep, Glob,
+              │                 read-only GitHub tools, mcp__eslint__lint-files
               ├── outputFormat: JSON schema generated from ReviewReportSchema (Zod)
-              └── agents (run in parallel through the Task tool):
-                    ├── code-quality-analyzer   (Skill: javascript-best-practices)
+              └── agents (run in parallel through the Task tool, all with Skill):
+                    ├── code-quality-analyzer   (+ ESLint MCP lint-files)
                     ├── test-coverage-analyzer
                     └── refactoring-suggester
         → structured_output → ReviewReportSchema.safeParse → summary counts recomputed
@@ -187,5 +188,16 @@ Your implementation is complete when:
 - [Model Context Protocol](https://modelcontextprotocol.io/)
 - [Anthropic API Docs](https://docs.anthropic.com/)
 - [Zod Documentation](https://zod.dev/)
+
+## Packaging for submission
+
+`.env` holds real credentials and is git-ignored. Never zip the working folder directly. Build the archive from Git instead, which only contains tracked files:
+
+```bash
+# from the repository root
+git archive --format=zip -o submission.zip HEAD project/starter
+```
+
+Then check that the archive has no `.env` file: `unzip -l submission.zip | grep "\.env$"` should print nothing.
 
 Good luck!

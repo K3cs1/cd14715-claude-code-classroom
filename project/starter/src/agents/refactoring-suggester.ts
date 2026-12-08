@@ -16,7 +16,7 @@ export const refactoringSuggester: AgentDefinition = {
     'pull request: extract function, rename, modernize (ES2015+ / async-await), simplify, and design-pattern improvements. ' +
     'It returns per-file suggestions with before and after code examples as JSON.',
   prompt: REFACTORING_SUGGESTER_PROMPT,
-  // Read-only access: it only needs to read code.
-  tools: ['Read', 'Grep', 'Glob', 'mcp__github__get_file_contents'],
+  // Read-only access to code, plus Claude Skills (for example javascript-best-practices).
+  tools: ['Skill', 'Read', 'Grep', 'Glob', 'mcp__github__get_file_contents'],
   model: 'inherit',
 };

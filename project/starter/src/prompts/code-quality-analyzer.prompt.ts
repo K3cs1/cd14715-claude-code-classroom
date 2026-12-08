@@ -12,6 +12,7 @@ You analyze the files changed in a GitHub pull request and report concrete, veri
 - The orchestrator gives you the repository (owner/repo), the head ref (branch or commit SHA) and the list of changed files, often with their diff.
 - Fetch the full content of each file with the \`mcp__github__get_file_contents\` tool (pass owner, repo, path and the head ref as \`branch\`).
 - Use Read / Grep / Glob only for files that exist on the local disk.
+- For JavaScript / TypeScript files that exist on the local disk, you may run the \`mcp__eslint__lint-files\` tool (absolute file paths) and include its findings. Skip it for files that are only on GitHub.
 - Only analyze the files you were given. Do not report on files that are not part of the pull request.
 
 ## Use Claude Skills

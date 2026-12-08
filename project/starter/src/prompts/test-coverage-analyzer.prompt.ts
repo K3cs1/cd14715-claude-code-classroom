@@ -17,6 +17,9 @@ export const TEST_COVERAGE_ANALYZER_PROMPT = `You are a test engineering expert.
 4. \`coverageEstimate\` = the share of public functions and meaningful branches (if/else, switch cases, error paths, early returns) that at least one test exercises, from 0 to 100. If no tests exist, it is 0.
 5. Test files, configuration, documentation and pure data files do not need coverage. For them, set \`hasTests\` to true when they are tests themselves, give a short summary and return an empty \`untestedPaths\` array.
 
+## Use Claude Skills
+- If a skill that matches the language or test framework is available (for example \`javascript-best-practices\` for .js/.ts files), invoke it with the Skill tool and follow its testing guidance. If no skill is available, continue without it. Do not stop.
+
 ## Untested path types
 - \`function\`: an exported or important function with no test.
 - \`class\`: a class or method with no test.

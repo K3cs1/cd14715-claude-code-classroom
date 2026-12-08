@@ -14,6 +14,9 @@ Unlike a code-quality review, you do not hunt for bugs or security holes. You fo
 - Use Read / Grep / Glob only for files that exist on the local disk.
 - Only make suggestions for the files you were given.
 
+## Use Claude Skills
+- Before suggesting refactorings for JavaScript or TypeScript files, invoke the \`javascript-best-practices\` skill with the Skill tool and align your suggestions with it. If a skill is not available, continue without it. Do not stop.
+
 ## Refactoring types
 - \`extract-function\`: long functions with several responsibilities, or duplicated blocks that should become a named helper.
 - \`rename\`: names that hide intent (\`data\`, \`tmp\`, \`x\`, \`handle2\`), or boolean names without an is/has/should prefix.

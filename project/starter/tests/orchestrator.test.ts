@@ -165,6 +165,14 @@ describe('CodeReviewOrchestrator', () => {
       }
     });
 
+    it('allows the tools of both connected MCP servers (GitHub and ESLint)', () => {
+      const options = buildQueryOptions();
+      expect(Object.keys(mcpServersConfig)).toEqual(['github', 'eslint']);
+      expect(options.allowedTools).toContain('mcp__eslint__lint-files');
+      expect(options.allowedTools).toContain('mcp__github__get_pull_request');
+      expect(options.allowedTools).toContain('mcp__github__get_pull_request_files');
+    });
+
     it('registers all three subagents', () => {
       const options = buildQueryOptions();
       expect(options.agents).toEqual({
@@ -201,6 +209,15 @@ describe('CodeReviewOrchestrator', () => {
     it('gives the code-quality-analyzer the Skill tool', () => {
       expect(codeQualityAnalyzer.tools).toContain('Skill');
       expect(codeQualityAnalyzer.prompt).toContain('javascript-best-practices');
+    });
+
+    it('gives every subagent the Skill tool and file-reading tools', () => {
+      for (const agent of [codeQualityAnalyzer, testCoverageAnalyzer, refactoringSuggester]) {
+        for (const tool of ['Skill', 'Read', 'Grep', 'Glob', 'mcp__github__get_file_contents']) {
+          expect(agent.tools).toContain(tool);
+        }
+      }
+      expect(codeQualityAnalyzer.tools).toContain('mcp__eslint__lint-files');
     });
 
     it('does not give subagents write or shell tools (least privilege)', () => {

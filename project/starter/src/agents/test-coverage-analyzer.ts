@@ -16,8 +16,10 @@ export const testCoverageAnalyzer: AgentDefinition = {
     'related test files, estimates coverage, and lists untested functions, branches and edge cases with concrete, ' +
     'ready-to-write test suggestions as JSON.',
   prompt: TEST_COVERAGE_ANALYZER_PROMPT,
-  // Read-only access: fetch source and test files, list directories, search the repo for tests.
+  // Read-only access: fetch source and test files, list directories, search the repo
+  // for tests, and apply Claude Skills (for example testing conventions).
   tools: [
+    'Skill',
     'Read',
     'Grep',
     'Glob',

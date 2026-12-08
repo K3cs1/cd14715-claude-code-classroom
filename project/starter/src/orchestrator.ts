@@ -50,17 +50,27 @@ export const GITHUB_READ_TOOLS = [
 ] as const;
 
 /**
- * Tools that are pre-approved for the whole session. Task is required so the
- * orchestrator can spawn subagents. The rest is the union of the subagents'
- * read-only tools, plus Skill for the code-quality-analyzer.
+ * ESLint MCP tools (server `eslint` in mcp.config.ts). `@eslint/mcp` exposes a
+ * single tool, `lint-files`, which lints files on the local disk by absolute path.
+ */
+export const ESLINT_TOOLS = ['mcp__eslint__lint-files'] as const;
+
+/**
+ * Built-in SDK tools. Task is the out-of-the-box tool that spawns the
+ * subagents; Skill lets agents load Claude Skills from .claude/skills/.
+ */
+export const BUILTIN_TOOLS = ['Task', 'Skill', 'Read', 'Grep', 'Glob'] as const;
+
+/**
+ * Tools that are pre-approved for the whole session: the built-in tools plus
+ * the read-only tools of both connected MCP servers (GitHub and ESLint). With
+ * permissionMode 'dontAsk', anything missing from this list is denied, so it
+ * must cover every tool listed in a subagent's `tools`.
  */
 export const ORCHESTRATOR_ALLOWED_TOOLS: string[] = [
-  'Task',
-  'Skill',
-  'Read',
-  'Grep',
-  'Glob',
+  ...BUILTIN_TOOLS,
   ...GITHUB_READ_TOOLS,
+  ...ESLINT_TOOLS,
 ];
 
 const AGENT_VERSIONS: Record<string, string> = Object.fromEntries(
