@@ -47,7 +47,7 @@
   
   <div class="summary">
     <div class="metric">
-      <div class="metric-value">79</div>
+      <div class="metric-value">72</div>
       <div class="metric-label">Overall Score</div>
     </div>
     <div class="metric">
@@ -59,50 +59,50 @@
       <div class="metric-label">Critical Issues</div>
     </div>
     <div class="metric">
-      <div class="metric-value">4</div>
+      <div class="metric-value">5</div>
       <div class="metric-label">Tests Needed</div>
     </div>
     <div class="metric">
-      <div class="metric-value">5</div>
+      <div class="metric-value">6</div>
       <div class="metric-label">Refactorings</div>
     </div>
   </div>
 
   <h2>🎯 Top Recommendations</h2>
   <ul>
-      <li class="rec-high">
-        <span class="priority">[HIGH]</span>
-        <strong>test-coverage</strong>: Add unit tests for createUser: the happy path (lowercased email, sanitized name, generated id, createdAt), the required-field guard on line 46 and the &#39;Invalid email format&#39; branch on line 50. The file has no tests at all (0% estimated coverage).
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>test-coverage</strong>: Add unit tests for sanitizeInput (line 29), the XSS defence: cover &lt;, &gt;, double and single quotes, attribute-injection payloads, empty string and the unescaped &#39;&amp;&#39; behaviour. It currently has no tests.
+        <br><small>Files: fixtures/clean-code.ts</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>test-coverage</strong>: Add happy-path tests for createUser (line 40): lowercased email, sanitised name, id format and createdAt. This is the main data-mutating entry point and is completely untested.
         <br><small>Files: fixtures/clean-code.ts</small>
       </li>
     
       <li class="rec-high">
         <span class="priority">[HIGH]</span>
-        <strong>test-coverage</strong>: Add tests for sanitizeInput, the XSS control: each of the four escapes, repeated occurrences, empty input and safe strings. A test should also document that `&amp;` is not escaped.
+        <strong>test-coverage</strong>: Add tests for isValidEmail (line 21) with valid and invalid addresses, and for the createUser error branches: &#39;Email and name are required&#39; (line 41) and &#39;Invalid email format&#39; (line 45).
         <br><small>Files: fixtures/clean-code.ts</small>
       </li>
     
       <li class="rec-medium">
         <span class="priority">[MEDIUM]</span>
-        <strong>bug-risk</strong>: saveUser (line 86) has its db.query call commented out, so createUser returns a User that was never persisted. The query and params locals are unused. Inject a DB client and run the query, or make the stub throw &#39;not implemented&#39; so it cannot pass for working persistence.
+        <strong>bug-risk</strong>: saveUser (line 86) has its db.query call commented out, so createUser returns a User that was never persisted. Inject a db client and call db.query(query, params), or throw &#39;Not implemented&#39; if it is a stub. Also remove the unused query/params variables and the misleading comments.
         <br><small>Files: fixtures/clean-code.ts</small>
       </li>
     
       <li class="rec-medium">
         <span class="priority">[MEDIUM]</span>
-        <strong>test-coverage</strong>: Add tests for isValidEmail (valid and invalid formats) and for createUser edge cases: null or undefined fields, non-string values and a whitespace-only name.
-        <br><small>Files: fixtures/clean-code.ts</small>
-      </li>
-    
-      <li class="rec-low">
-        <span class="priority">[LOW]</span>
-        <strong>bug-risk</strong>: Harden createUser runtime validation (line 46): check typeof string, trim whitespace and enforce maximum lengths (for example 254 for email, 100 for name). Today a non-string value causes a TypeError and a whitespace-only name is accepted.
+        <strong>security</strong>: generateId (line 75) uses Date.now() and Math.random(), which makes IDs predictable and collision-prone. Use crypto.randomUUID() instead.
         <br><small>Files: fixtures/clean-code.ts</small>
       </li>
     </ul>
 
   <footer>
-    Generated at 2026-12-04T12:02:40.876Z • Duration: 98802ms
+    Generated at 2026-12-08T12:47:00.936Z • Duration: 109491ms
   </footer>
 </body>
 </html>

@@ -4,54 +4,54 @@
 
 | Metric | Value |
 |--------|-------|
-| **Overall Score** | 0/100 |
+| **Overall Score** | 8/100 |
 | **Files Reviewed** | 1 |
-| **Critical Issues** | 1 |
-| **High Priority Tests** | 12 |
-| **Refactoring Opportunities** | 8 |
+| **Critical Issues** | 2 |
+| **High Priority Tests** | 11 |
+| **Refactoring Opportunities** | 6 |
 
 ## 🎯 Top Recommendations
 
-1. 🚨 **security**: `chargeCard` (~line 115) never calls a payment gateway. It only inserts a 'completed' row into `payments`, so any 16-character card string with a future expiry gets a free premium or enterprise subscription. Integrate a real provider (Stripe or Braintree), record 'completed' only after the provider confirms, and keep this path behind a flag until then.
+1. 🚨 **security**: chargeCard (line ~115) never contacts a payment gateway: it only INSERTs a 'completed' row into payments and returns true, so processPremiumPayment grants paid subscriptions for free. Integrate a real gateway (e.g. Stripe PaymentIntents), record the gateway transaction id, and block this path in production until then.
    - Files: src/premium.ts
 
-2. ⚠️ **bug-risk**: `processPremiumPayment` / `calculateSubscriptionPrice` (~lines 38-40): `tier` is not validated at runtime. An unknown tier makes `PRICING[tier]` undefined and the price NaN, which bypasses the `payment.amount < amount` check. `upgradeUserSubscription` then grants the enterprise features by default. Validate the tier, reject non-finite amounts, and use an exhaustive tier-to-config map.
+2. 🚨 **security**: processPremiumPayment, getUserSubscription and hasFeatureAccess take userId as a plain argument with no authentication/authorization check, so any caller could upgrade or read another user's subscription. Derive userId from the authenticated session and verify ownership.
    - Files: src/premium.ts
 
-3. ⚠️ **bug-risk**: `calculateSubscriptionPrice` (~line 108) uses unrounded floating-point money (9.99 gives about 11.0789) and adds a 2.9% processing fee to the customer price. It also compares against a client-supplied `payment.amount`. Compute the price server-side in integer cents, round once, and charge exactly that. Drop the client amount or treat it only as a check.
+3. 🚨 **test-coverage**: src/premium.ts has 0% coverage. Add src/premium.test.ts (jest.mock('./database')) covering processPremiumPayment success/invalid card/underpayment/failed charge/upsert failure, unknown-tier bypass, chargeCard PAN-never-stored, upgradeUserSubscription tier features and expiry, and hasFeatureAccess no-row/expired/missing-feature/granted paths.
    - Files: src/premium.ts
 
-4. ⚠️ **bug-risk**: `processPremiumPayment` (~line 52): `chargeCard` and `upgradeUserSubscription` are not atomic. A failed upgrade after a successful charge leaves the user charged with no subscription. The payment row has no user_id or transaction id, and there is no idempotency key. Use a DB transaction, store the user and gateway transaction reference, add idempotency, and refund or reconcile on failure.
+4. ⚠️ **security**: Tier is not validated at runtime: an unknown tier makes calculateSubscriptionPrice return NaN, which bypasses the `payment.amount < amount` check, and upgradeUserSubscription's ternary then grants enterprise features. Validate tier against an allowlist, assert Number.isFinite(price), and throw on unknown tiers.
    - Files: src/premium.ts
 
-5. ⚠️ **security**: `processPremiumPayment` (~line 27) accepts `userId` as a plain argument. If a handler forwards a client-supplied id, any user can upgrade or overwrite another user's subscription (IDOR). Derive the userId from the authenticated session and check authorization before changing state. Also move to tokenised payments so the server does not handle raw PAN/CVV (`PaymentDetails`, PCI scope).
+5. ⚠️ **bug-risk**: processPremiumPayment charges (chargeCard) and then upgrades (upgradeUserSubscription) without a transaction, idempotency key or compensation, so a failed upsert leaves a customer charged without a subscription and retries double-charge. Wrap in a transaction / use idempotency keys and refund on failure.
    - Files: src/premium.ts
 
 ## 📁 File Details
 
 ### 📄 `src/premium.ts`
 
-**Quality Score:** 3/100 | **Coverage:** ~0%
+**Quality Score:** 18/100 | **Coverage:** ~0%
 
-#### Issues (12)
-  - Line 115: `critical` `chargeCard` never contacts a payment gateway. The comment says 'Simulate payment gateway call'. It inserts a row into `payments` with status 'completed' and returns true whenever the INSERT succeeds. No card is charged, so every user with any 16-digit string and a future expiry date gets a free premium or enterprise subscription. The payments table then records revenue that was never collected.
-  - Line 38: `high` `tier` is typed as 'premium' | 'enterprise' but is not validated at runtime. If a caller passes any other value (for example 'free', a typo, or untrusted JSON), `PRICING[tier]` is undefined and the price becomes NaN. The check `payment.amount < NaN` at line 40 is always false, so the underpayment guard is bypassed. `upgradeUserSubscription` then treats every non-'premium' tier as enterprise (lines 134-136) and grants the full enterprise feature set. That tier string is also written to the DB.
-  - Line 108: `high` Money is computed with floating-point arithmetic and never rounded. 9.99 * (1 + 0.08 + 0.029) gives about 11.0789, a fractional-cent amount. That value is compared with the client-supplied `payment.amount` (line 40) and stored as the charged amount. A client that sends the correctly rounded 11.08 passes, but one that sends 11.07 is rejected with 'Insufficient payment amount'. Float errors can also reject legitimate payments, and payment gateways reject fractional cents. The 2.9% processing fee is added to the customer's price, which is unusual and probably unintended because the merchant normally pays that fee.
-
-  *...and 9 more*
-
-#### Test Gaps (13)
-  - `processPremiumPayment (line 24)` (critical priority)
-  - `processPremiumPayment (line 42-48): upgradeUserSubscription failure after a successful charge` (critical priority)
+#### Issues (14)
+  - Line 115: `critical` chargeCard does not charge anything. It only INSERTs a row into the payments table with status 'completed' and returns true. processPremiumPayment then upgrades the user, so any request that passes the weak card validation gets a paid subscription without a payment. The 'completed' status is also false audit data.
+  - Line 27: `critical` processPremiumPayment and the other exported functions take `userId` as a plain argument with no authentication or authorization check. If a route passes a client-supplied id, any caller can upgrade another user's subscription (line 52). Anyone can also read another user's subscription or feature access through getUserSubscription and hasFeatureAccess (lines 150 and 175).
+  - Line 38: `high` `tier` is only constrained by TypeScript types, which are erased at runtime. If a caller passes an unexpected value such as 'free' or 'foo', `PRICING[tier]` is undefined and the price becomes NaN. The check `payment.amount < NaN` is false, so validation passes. chargeCard then inserts NaN as the amount. upgradeUserSubscription (line 134) treats every tier other than 'premium' as enterprise, so the user gets enterprise features for free.
 
   *...and 11 more*
 
-#### Refactoring Opportunities (8)
-  - **pattern-improvement**: The tier union is repeated as an inline literal in four places. Pricing and features are split across two functions as hard-coded values. Replace them with a named `PaidTier` type and a single `TIER_CONFIG` table keyed by tier. Pricing and features then live in one place, and the config is typed so adding a tier fails to compile until it is filled in. The fee rates become module-level constants.
-  - **extract-function**: Both functions run the same SELECT, check for an empty result, and parse `valid_until` and the JSON `features` column. Extract a `findSubscription(userId)` helper that returns a typed `Subscription | null`. Build `hasFeatureAccess` on top of it. This also gives one place for the DB-row-to-domain mapping, and the SQL strings can be named constants. One note: the current `hasFeatureAccess` selects only two columns. If you want to keep that narrow select, use `SELECT *` consistently, or accept the slightly wider read. The returned boolean is identical.
+#### Test Gaps (13)
+  - `processPremiumPayment (line 24)` (critical priority)
+  - `processPremiumPayment (line 41) - upgradeUserSubscription failure after a successful charge` (critical priority)
 
-  *...and 6 more*
+  *...and 11 more*
+
+#### Refactoring Opportunities (6)
+  - **pattern-improvement**: PRICING, TAX_RATE and PROCESSING_FEE are rebuilt on every call and are hidden inside the function. Move them to typed module-level constants. Derive the paid tier type from Subscription['tier'] so the union is not repeated in four signatures. Keep the arithmetic order unchanged so floating-point results stay identical.
+  - **pattern-improvement**: The enterprise feature list repeats every premium feature inline, so the two lists can drift apart. Define the feature lists once as constants, build enterprise from premium with spread, and look them up by tier instead of using a ternary. Also name the one-year duration and the SQL.
+
+  *...and 4 more*
 
 ---
 
-*Generated at 2026-12-04T12:08:06.228Z • Duration: 178030ms*
+*Generated at 2026-12-08T12:44:52.451Z • Duration: 172329ms*

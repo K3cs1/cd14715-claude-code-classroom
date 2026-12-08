@@ -146,7 +146,8 @@ A review takes about 1-5 minutes. It is retried once (2 attempts in total) if it
 ### Troubleshooting
 
 - **`PROJECT_ROOT ... does not exist`**: the path in `.env` is not valid on this machine (for example a WSL `/mnt/c/...` path used from Windows). The orchestrator falls back to the current directory, so run the command from `project/starter`.
-- **Running from inside a Claude Code session**: unset `CLAUDECODE` first (`env -u CLAUDECODE npm run dev -- ...`) so that the SDK starts a fresh Claude process.
+- **Running from inside a Claude Code session**: unset every `CLAUDE*` environment variable first, for example `env $(env | cut -d= -f1 | grep '^CLAUDE' | sed 's/^/-u /') npm run dev -- ...`. Otherwise the SDK's Claude process inherits the session and authenticates with your Claude login instead of `ANTHROPIC_API_KEY`, which fails with `This key was not found` and ends in `error_max_turns`.
+- **`model ... was not found. It was retired`**: set `ANTHROPIC_MODEL` to a current model, such as `claude-sonnet-5-5`.
 - **AWS Bedrock**: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, and use a Bedrock model ID in `ANTHROPIC_MODEL`. `CLAUDE_CODE_USE_BEDROCK=1` is set automatically.
 
 ### Testing

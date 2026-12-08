@@ -47,7 +47,7 @@
   
   <div class="summary">
     <div class="metric">
-      <div class="metric-value">0</div>
+      <div class="metric-value">8</div>
       <div class="metric-label">Overall Score</div>
     </div>
     <div class="metric">
@@ -55,15 +55,15 @@
       <div class="metric-label">Files Reviewed</div>
     </div>
     <div class="metric">
-      <div class="metric-value">1</div>
+      <div class="metric-value">2</div>
       <div class="metric-label">Critical Issues</div>
     </div>
     <div class="metric">
-      <div class="metric-value">12</div>
+      <div class="metric-value">11</div>
       <div class="metric-label">Tests Needed</div>
     </div>
     <div class="metric">
-      <div class="metric-value">8</div>
+      <div class="metric-value">6</div>
       <div class="metric-label">Refactorings</div>
     </div>
   </div>
@@ -72,37 +72,37 @@
   <ul>
       <li class="rec-critical">
         <span class="priority">[CRITICAL]</span>
-        <strong>security</strong>: `chargeCard` (~line 115) never calls a payment gateway. It only inserts a &#39;completed&#39; row into `payments`, so any 16-character card string with a future expiry gets a free premium or enterprise subscription. Integrate a real provider (Stripe or Braintree), record &#39;completed&#39; only after the provider confirms, and keep this path behind a flag until then.
+        <strong>security</strong>: chargeCard (line ~115) never contacts a payment gateway: it only INSERTs a &#39;completed&#39; row into payments and returns true, so processPremiumPayment grants paid subscriptions for free. Integrate a real gateway (e.g. Stripe PaymentIntents), record the gateway transaction id, and block this path in production until then.
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>security</strong>: processPremiumPayment, getUserSubscription and hasFeatureAccess take userId as a plain argument with no authentication/authorization check, so any caller could upgrade or read another user&#39;s subscription. Derive userId from the authenticated session and verify ownership.
+        <br><small>Files: src/premium.ts</small>
+      </li>
+    
+      <li class="rec-critical">
+        <span class="priority">[CRITICAL]</span>
+        <strong>test-coverage</strong>: src/premium.ts has 0% coverage. Add src/premium.test.ts (jest.mock(&#39;./database&#39;)) covering processPremiumPayment success/invalid card/underpayment/failed charge/upsert failure, unknown-tier bypass, chargeCard PAN-never-stored, upgradeUserSubscription tier features and expiry, and hasFeatureAccess no-row/expired/missing-feature/granted paths.
         <br><small>Files: src/premium.ts</small>
       </li>
     
       <li class="rec-high">
         <span class="priority">[HIGH]</span>
-        <strong>bug-risk</strong>: `processPremiumPayment` / `calculateSubscriptionPrice` (~lines 38-40): `tier` is not validated at runtime. An unknown tier makes `PRICING[tier]` undefined and the price NaN, which bypasses the `payment.amount &lt; amount` check. `upgradeUserSubscription` then grants the enterprise features by default. Validate the tier, reject non-finite amounts, and use an exhaustive tier-to-config map.
+        <strong>security</strong>: Tier is not validated at runtime: an unknown tier makes calculateSubscriptionPrice return NaN, which bypasses the `payment.amount &lt; amount` check, and upgradeUserSubscription&#39;s ternary then grants enterprise features. Validate tier against an allowlist, assert Number.isFinite(price), and throw on unknown tiers.
         <br><small>Files: src/premium.ts</small>
       </li>
     
       <li class="rec-high">
         <span class="priority">[HIGH]</span>
-        <strong>bug-risk</strong>: `calculateSubscriptionPrice` (~line 108) uses unrounded floating-point money (9.99 gives about 11.0789) and adds a 2.9% processing fee to the customer price. It also compares against a client-supplied `payment.amount`. Compute the price server-side in integer cents, round once, and charge exactly that. Drop the client amount or treat it only as a check.
-        <br><small>Files: src/premium.ts</small>
-      </li>
-    
-      <li class="rec-high">
-        <span class="priority">[HIGH]</span>
-        <strong>bug-risk</strong>: `processPremiumPayment` (~line 52): `chargeCard` and `upgradeUserSubscription` are not atomic. A failed upgrade after a successful charge leaves the user charged with no subscription. The payment row has no user_id or transaction id, and there is no idempotency key. Use a DB transaction, store the user and gateway transaction reference, add idempotency, and refund or reconcile on failure.
-        <br><small>Files: src/premium.ts</small>
-      </li>
-    
-      <li class="rec-high">
-        <span class="priority">[HIGH]</span>
-        <strong>security</strong>: `processPremiumPayment` (~line 27) accepts `userId` as a plain argument. If a handler forwards a client-supplied id, any user can upgrade or overwrite another user&#39;s subscription (IDOR). Derive the userId from the authenticated session and check authorization before changing state. Also move to tokenised payments so the server does not handle raw PAN/CVV (`PaymentDetails`, PCI scope).
+        <strong>bug-risk</strong>: processPremiumPayment charges (chargeCard) and then upgrades (upgradeUserSubscription) without a transaction, idempotency key or compensation, so a failed upsert leaves a customer charged without a subscription and retries double-charge. Wrap in a transaction / use idempotency keys and refund on failure.
         <br><small>Files: src/premium.ts</small>
       </li>
     </ul>
 
   <footer>
-    Generated at 2026-12-04T12:08:06.228Z • Duration: 178030ms
+    Generated at 2026-12-08T12:44:52.451Z • Duration: 172329ms
   </footer>
 </body>
 </html>
